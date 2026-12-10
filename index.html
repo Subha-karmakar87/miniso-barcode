@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MINISO Barcode Label Manager</title>
+<title>MINISO Barcode Label Manager - Optional Name and Price</title>
 
 <!-- Optional local libraries. Put these files beside this HTML:
      libs/xlsx.full.min.js
@@ -262,16 +262,27 @@ tr:hover td{background:#fff8f9}
 
 
 <style>
-/* Ultra-compact barcode label layout */
+/* Compact label layout: Product Name -> Price -> Barcode -> Barcode Number */
 .label{
-  padding:1.5mm 1mm;
+  padding:1.2mm 1mm;
   gap:0;
   justify-content:flex-start;
+  overflow:hidden;
+}
+.label .product-name{
+  width:100%;
+  font-size:6.8pt;
+  font-weight:600;
+  line-height:1.05;
+  margin:0 0 0.7mm 0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
 .label .price-label{
   font-weight:700;
   line-height:1;
-  margin:0 0 0.2mm 0;
+  margin:0 0 0.5mm 0;
   white-space:nowrap;
 }
 .label .barcode{
@@ -283,11 +294,38 @@ tr:hover td{background:#fff8f9}
   padding:0 !important;
 }
 .label .barcode-number{
-  font-size:6.5pt;
+  font-size:7.5pt;
+  font-weight:500;
   line-height:1;
-  margin-top:-0.8mm;
+  margin-top:1.2mm;
   white-space:nowrap;
-  letter-spacing:0.05px;
+  letter-spacing:0.08px;
+}
+.label-content-options{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:7px;
+  margin:9px 0 5px;
+  padding:9px;
+  border:1px solid #eee;
+  border-radius:8px;
+  background:#fffafa;
+}
+.label-option{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:0;
+  padding:2px 0;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+.label-option input{
+  width:16px;
+  height:16px;
+  margin:0;
+  accent-color:var(--red);
 }
 </style>
 
@@ -415,8 +453,18 @@ tr:hover td{background:#fff8f9}
   <div class="section">
     <div class="section-title">4. Label Information</div>
     <div class="section-body">
-      <p class="note">Each label will contain only the MRP / Price and the barcode.</p>
-      
+      <p class="note">Choose what to print with the barcode. The barcode and its number will always appear.</p>
+      <div class="label-content-options" role="group" aria-label="Optional label information">
+        <label class="label-option" for="showProductName">
+          <input type="checkbox" id="showProductName">
+          <span>Include Product Name</span>
+        </label>
+        <label class="label-option" for="showProductPrice">
+          <input type="checkbox" id="showProductPrice">
+          <span>Include Price / MRP</span>
+        </label>
+      </div>
+      <p class="note" style="margin-top:5px">Tick either option or both. Leave both unticked for barcode-only labels.</p>
 
       <label for="barcodeType">Barcode Type</label>
       <select id="barcodeType">
@@ -949,12 +997,21 @@ function renderLabels(){
     const fs=Number(document.getElementById("fontSize").value)||9;
     const barcodeHeight=Math.max(10, Number(document.getElementById("barcodeHeight").value)||14);
 
-    // Compact label:
-    // Price
-    // Barcode
-    // Barcode number
-    label.innerHTML=
-      `<div class="price-label" style="font-size:${Math.max(7,fs-1)}pt">Price ${esc(priceText(p["Price"]))}</div>` +
+    // Optional details are controlled by the checkboxes in Label Information.
+    // Barcode bars and the human-readable barcode number are always printed.
+    const productName=String(p["ProductName"] ?? "");
+    const showName=document.getElementById("showProductName").checked;
+    const showPrice=document.getElementById("showProductPrice").checked;
+    const nameFont = productName.length > 75 ? 6.2 : productName.length > 50 ? 6.6 : 7.0;
+
+    const nameHtml = showName && productName
+      ? `<div class="product-name" title="${esc(productName)}" style="font-size:${nameFont}pt">${esc(productName)}</div>`
+      : "";
+    const priceHtml = showPrice && String(p["Price"] ?? "").trim()
+      ? `<div class="price-label" style="font-size:${Math.max(7,fs-1)}pt">Price ${esc(priceText(p["Price"]))}</div>`
+      : "";
+
+    label.innerHTML = nameHtml + priceHtml +
       `<svg class="barcode"></svg>` +
       `<div class="barcode-number">${esc(String(p["Barcode"] ?? ""))}</div>`;
 
@@ -1032,6 +1089,8 @@ function resetSettings(){
   document.getElementById("barcodeWidth").value=2;
   document.getElementById("barcodeHeight").value=55;
   document.getElementById("barcodeType").value="CODE128";
+  document.getElementById("showProductName").checked=false;
+  document.getElementById("showProductPrice").checked=false;
   document.getElementById("startLabel").value=1;
   setZoom(75);renderLabels();
 }
@@ -1053,7 +1112,8 @@ document.getElementById("resetBtn").onclick=resetSettings;
 
 
 ["barcodeType","barcodeWidth","barcodeHeight","columns",
- "labelHeight","labelGap","fontSize","startLabel"
+ "labelHeight","labelGap","fontSize","startLabel",
+ "showProductName","showProductPrice"
 ].forEach(id=>document.getElementById(id).addEventListener("change",renderLabels));
 
 document.getElementById("zoom").addEventListener("input",e=>setZoom(e.target.value));
@@ -1765,4 +1825,3 @@ loadOnlineProductMaster();
 </script>
 </body>
 </html>
-<!-- Trigger fresh GitHub Pages deployment -->
